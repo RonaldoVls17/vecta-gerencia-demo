@@ -211,7 +211,7 @@ function hexSvg(itens, r, colsFixas) {
   const hs = itens.map((a, i) => {
     const row = Math.floor(i / cols), col = i % cols;
     const x = 2 + w / 2 + col * w + (row % 2 ? w / 2 : 0), y = 2 + r + row * r * 1.5;
-    return `<g class="hex${S.sel === a.mlb ? " sel" : ""}" data-mlb="${a.mlb}" tabindex="0" role="button" aria-label="${esc(a.titulo)}, ${NOME_ESTADO[a.estado]}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><polygon points="${poly}" fill="${corDe(a)}"/></g>`;
+    return `<g class="hex${S.sel === a.mlb ? " sel" : ""}" data-mlb="${a.mlb}" tabindex="0" role="button" aria-label="${esc(a.titulo)}, ${NOME_ESTADO[a.estado]}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><polygon class="hx" points="${poly}" fill="${corDe(a)}"/></g>`;
   });
   return `<svg width="${W.toFixed(0)}" height="${H.toFixed(0)}" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}">${hs.join("")}</svg>`;
 }
