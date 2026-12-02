@@ -1,0 +1,3 @@
+node_modules/
+# textos reais usados na limpeza (nunca publicar)
+limpeza.local.mjs

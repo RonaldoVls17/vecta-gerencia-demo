@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>VECTA Gerência · Demonstração</title>
+<meta name="description" content="Demonstração do VECTA Gerência: saúde da loja no Mercado Livre, problemas com causa e impacto em reais, e vendas ao vivo. Loja e números fictícios.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="https://vectaconsultoria.com.br/" title="VECTA Consultoria"><!--LOGO--><b>VECTA <em>Gerência</em></b></a>
+    <span class="demo-pill">demonstração · loja e números fictícios</span>
+    <span class="sp"></span>
+    <nav aria-label="Seções">
+      <a href="#saude">Saúde</a><a href="#mapa">Anúncios</a><a href="#problemas">Problemas</a><a href="#aovivo">Ao vivo</a>
+    </nav>
+    <span class="live"><i class="dot-live"></i><span class="txt">ao vivo</span> <span id="relogio">--:--:--</span></span>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="saude">
+    <div class="wrap">
+      <div class="eyebrow">Saúde da loja agora</div>
+      <h1 id="hero-t">Lendo a operação da loja…</h1>
+      <p class="lead">O Gerência cruza as vendas do Mercado Livre, o custo do ERP, o estoque e o Mercado Ads, e aponta onde o dinheiro está escapando, com a causa provável e o que fazer.</p>
+      <div class="hero-grid">
+        <div class="tile health" id="health"><div class="loading">carregando…</div></div>
+        <div class="kpis" id="kpis"></div>
+      </div>
+      <div class="ticker" id="ticker"></div>
+    </div>
+  </section>
+
+  <section id="mapa">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="eyebrow">Mapa de anúncios</div>
+          <h2 id="mapa-t">Cada hexágono é um anúncio</h2>
+          <p class="lead">Clique em um anúncio para ver de que ele depende: custo do ERP, preço, frete, estoque e campanha de ADS, com os eventos que mudaram o resultado.</p>
+        </div>
+        <div class="ctrls">
+          <div><span class="seg-l">agrupar</span> <span class="seg" id="seg-grupo" role="group" aria-label="Agrupar">
+            <button data-v="nenhum" aria-pressed="true">Tudo</button><button data-v="marca" aria-pressed="false">Marca</button><button data-v="tipo" aria-pressed="false">Tipo</button><button data-v="ads" aria-pressed="false">ADS</button></span></div>
+          <div><span class="seg-l">cor</span> <span class="seg" id="seg-cor" role="group" aria-label="Colorir por">
+            <button data-v="saude" aria-pressed="true">Saúde</button><button data-v="margem" aria-pressed="false">Margem</button><button data-v="tendencia" aria-pressed="false">Tendência</button></span></div>
+        </div>
+      </div>
+      <div class="mapgrid">
+        <div class="tile comb"><div class="groups" id="groups"></div><div class="legend" id="legend"></div></div>
+        <div class="tile ent" id="ent" aria-live="polite"><div class="loading">carregando…</div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="problemas">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="eyebrow">Problemas detectados</div>
+          <h2 id="prob-t">O que pede ação hoje</h2>
+          <p class="lead">Cada problema vem com o impacto em reais, desde quando está aberto e a causa provável, achada na linha do tempo do anúncio.</p>
+        </div>
+        <span class="seg" id="seg-sev" role="group" aria-label="Severidade">
+          <button data-v="todos" aria-pressed="true">Todos</button><button data-v="alto" aria-pressed="false">Críticos</button><button data-v="medio" aria-pressed="false">Atenção</button></span>
+      </div>
+      <div class="probs" id="probs"><div class="loading">carregando…</div></div>
+    </div>
+  </section>
+
+  <section id="aovivo">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <div class="eyebrow">Vendas ao vivo</div>
+          <h2>Cada pedido chega com a margem</h2>
+          <p class="lead">O dia acumulado contra ontem, a projeção de fechamento e cada venda com a margem que ela deixou, para reajustar preço enquanto o produto ainda está vendendo.</p>
+        </div>
+      </div>
+      <div class="livegrid">
+        <div class="tile lv" id="lv"></div>
+        <div class="tile feed"><h4>Últimos pedidos</h4><div id="feed"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta">
+    <div class="wrap cta-grid">
+      <div>
+        <div class="eyebrow">Feito pela VECTA</div>
+        <h2>A sua loja, vista assim, todos os dias</h2>
+        <p class="lead">Conectamos o Mercado Livre, o seu ERP e o Mercado Ads em um painel que roda na nuvem e mostra onde agir primeiro. Esta página usa uma loja fictícia; o sistema completo tem mais de vinte telas.</p>
+        <div class="integr"><span>Mercado Livre</span><span>Mercado Ads</span><span>Mercado Pago</span><span>ERP (Citel, Bling)</span><span>Google Sheets</span><span>Cloudflare</span></div>
+        <div class="acts">
+          <a class="btn" href="https://vectaconsultoria.com.br/">Falar com a VECTA</a>
+          <a class="btn ghost" href="sistema/index.html">Explorar o sistema completo →</a>
+        </div>
+        <p class="note">contato@vectaconsultoria.com.br</p>
+      </div>
+      <div class="tile flow" id="flow"></div>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap"><span>VECTA Consultoria · TI para e-commerce</span><span>Demonstração: nenhum dado desta página é real.</span></div></footer>
+<div class="tip" id="tip" role="tooltip"></div>
+<script>/*JS*/</script>
+</body>
+</html>

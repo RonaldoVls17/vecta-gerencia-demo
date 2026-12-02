@@ -1,0 +1,16 @@
+{
+  "name": "vecta-gerencia-demo",
+  "private": true,
+  "type": "module",
+  "description": "Demonstração pública do VECTA Gerência: vitrine + sistema completo, com dados fictícios e sem backend",
+  "scripts": {
+    "build": "node --no-warnings build.mjs",
+    "test": "node --no-warnings test-vitrine.mjs && node --no-warnings test.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "jsdom": "^30.1.2",
+    "xlsx": "^0.18.5"
+  },
+  "engines": { "node": ">=22.5" }
+}
