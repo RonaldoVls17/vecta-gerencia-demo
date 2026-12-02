@@ -8,6 +8,7 @@ e nada sai do navegador.
 |---|---|---|
 | **Vitrine** | `docs/index.html` | Página única no estilo painel de observabilidade: saúde da loja, colmeia de anúncios com tela de entidade, problemas com causa e linha do tempo, vendas ao vivo |
 | **Sistema completo** | `docs/sistema/index.html` | As 23 telas do Gerência em modo demonstração |
+| **VECTA Pulse** | `docs/pulse/` | Demonstração do Pulse (produtividade da equipe e fluxo do quadro do Trello): visão geral com saúde e produção ao vivo, pessoas, fluxo com colmeia de cards e rastro de cada card, vendas pós-publicação e painel de TV (`docs/pulse/tv.html`) |
 
 Cada página é **um único arquivo HTML**, sem backend: as rotas da API são respondidas no próprio
 navegador pelo mesmo mock do sistema. Funciona em qualquer hospedagem de arquivos estáticos.
@@ -15,7 +16,7 @@ navegador pelo mesmo mock do sistema. Funciona em qualquer hospedagem de arquivo
 ## Ver no GitHub Pages
 
 *Settings → Pages → Build and deployment → Source: Deploy from a branch → Branch: `main`, pasta `/docs`.*
-A demo fica em `https://<usuario>.github.io/vecta-gerencia-demo/`.
+A demo fica em `https://<usuario>.github.io/vecta-gerencia-demo/` e a do Pulse em `https://<usuario>.github.io/vecta-gerencia-demo/pulse/`.
 (No plano gratuito do GitHub, o Pages só funciona em repositório público.)
 
 ## Levar para o site institucional (React/Vite no Cloudflare Pages)
@@ -93,3 +94,18 @@ pelo faturamento. O "ao vivo" acrescenta um pedido fictício a cada 10–20 s.
 | `limpeza.exemplo.mjs` | Modelo do `limpeza.local.mjs` |
 | `test-vitrine.mjs`, `test.mjs` | Testes das duas páginas (jsdom, rede bloqueada) |
 | `docs/` | Páginas prontas (GitHub Pages e site) |
+
+## VECTA Pulse (`docs/pulse/`)
+
+A demonstração do Pulse é gerada a partir do projeto `vecta-pulse`: o app e o painel de TV são empacotados
+junto com `pulse/demo-api.js`, que responde às rotas `/api/*` no navegador usando o **mesmo módulo de leitura do
+sistema** (`src/leitura.js`) sobre a loja fictícia. Os números andam com o relógio, como no sistema real.
+
+```bash
+PULSE_DIR=../vecta-pulse npm run build:pulse   # gera docs/pulse/ (padrão: ../vecta-pulse)
+PULSE_DIR=../vecta-pulse node test-pulse.mjs   # confere os arquivos e a API de demonstração
+```
+
+Na demonstração, "Criar conta" e "Sair" levam para o site da VECTA, e qualquer alteração (configurações,
+sincronizar etc.) responde "Na demonstração nada pode ser alterado". Para levar ao site institucional,
+copie `docs/pulse/` para `public/demo/pulse/` e use um `<a href="/demo/pulse/">` comum, como na seção acima.

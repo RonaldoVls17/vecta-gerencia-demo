@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VECTA Pulse · Produtividade da equipe direto do Trello</title>
+<meta name="description" content="VECTA Pulse mede a produção de cada pessoa e o fluxo do seu quadro do Trello: entregas, metas, gargalos, prazos e venda dos anúncios novos no Mercado Livre.">
+<link rel="icon" href="/img/vecta-logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/css/pulse.css">
+<style>
+  .hero { max-width: 1180px; margin: 0 auto; padding: clamp(30px, 6vw, 80px) max(4vw, 16px) 40px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; align-items: center; position: relative; }
+  .hero::before { content: ""; position: absolute; right: -200px; top: -200px; width: 720px; height: 720px; border-radius: 50%; background: radial-gradient(circle, rgba(2,132,199,.2), rgba(2,132,199,0) 65%); z-index: -1; }
+  .hero h1 { font-size: clamp(28px, 3.5vw, 46px); line-height: 1.05; }
+  .hero p.lead { font-size: 18px; color: var(--ink); max-width: 52ch; margin: 18px 0 26px; }
+  .hero .acts { display: flex; flex-wrap: wrap; gap: 10px; }
+  .previa { background: #fff; border-radius: 24px; box-shadow: 0 30px 70px -30px rgba(15,23,42,.35); padding: 20px; display: grid; gap: 14px; }
+  .previa .linha { display: grid; grid-template-columns: 110px minmax(0, 1fr) 46px; gap: 10px; align-items: center; font-size: 13px; }
+  .previa .linha b { font-family: var(--mono); text-align: right; color: var(--ink2); }
+  .previa .bar { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; } .previa .bar i { display: block; height: 100%; border-radius: 999px; }
+  .faixa { max-width: 1180px; margin: 0 auto; padding: 20px max(4vw, 16px) 60px; }
+  .tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .tres .card h3 { margin-bottom: 8px; } .tres .card p { margin: 0; color: var(--ink); }
+  .como { counter-reset: p; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .como div { background: #fff; border-radius: 20px; padding: 20px; box-shadow: var(--sombra); }
+  .como div::before { counter-increment: p; content: counter(p); display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; background: var(--ink2); color: #fff; font-family: var(--mono); font-weight: 600; margin-bottom: 12px; }
+  .como b { display: block; color: var(--ink2); margin-bottom: 4px; }
+  .navy { background: var(--ink2); color: #CBD5E1; border-radius: 24px; padding: clamp(26px, 4vw, 48px); display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between; }
+  .navy h2 { color: #fff; font-size: clamp(22px, 3vw, 34px); }
+  .navy .btn { background: #fff; color: var(--ink2); border-color: #fff; } .navy .btn:hover { background: var(--blue); color: #fff; border-color: var(--blue); }
+  footer { max-width: 1180px; margin: 0 auto; padding: 0 max(4vw, 16px) 40px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .14em; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  @media (max-width: 900px) { .hero, .tres, .como { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<header class="pub-topo">
+  <a class="marca" href="/"><img src="/img/vecta-logo.svg" alt=""><b>VECTA <em>Pulse</em></b></a>
+  <nav><a class="txt" href="/entrar">Entrar</a><a class="btn pq" href="/criar-conta">Criar conta</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <div>
+      <div class="eyebrow">Ecossistema VECTA</div>
+      <h1>A produção da sua equipe, direto do Trello<span class="ponto">.</span></h1>
+      <p class="lead">O VECTA Pulse lê o histórico do seu quadro e mostra quem criou, revisou, publicou e revalidou, quanto isso representa da meta, onde os cards travam e quantos anúncios novos venderam na primeira semana.</p>
+      <div class="acts"><button class="btn" id="ver-demo">Ver demonstração</button><a class="btn linha" href="/criar-conta">Criar conta</a></div>
+      <p class="erro-form" id="demo-erro" hidden></p>
+    </div>
+    <div class="previa" aria-label="Exemplo da produção do dia">
+      <div class="cab"><h3>Produção de hoje</h3><span class="badge green">ao vivo</span></div>
+      <div class="linha"><span>Ana</span><span class="bar"><i style="width:92%;background:#059669"></i></span><b>11,2</b></div>
+      <div class="linha"><span>Carla</span><span class="bar"><i style="width:84%;background:#0284C7"></i></span><b>10,1</b></div>
+      <div class="linha"><span>Bruno</span><span class="bar"><i style="width:63%;background:#0284C7"></i></span><b>7,6</b></div>
+      <div class="linha"><span>Elisa</span><span class="bar"><i style="width:71%;background:#0284C7"></i></span><b>9,9</b></div>
+      <div class="linha"><span>Diego</span><span class="bar"><i style="width:38%;background:#D97706"></i></span><b>4,6</b></div>
+      <div class="cab" style="margin:6px 0 0"><h3>Gargalo agora</h3><span class="badge red">Revisão · 26 h</span></div>
+    </div>
+  </section>
+  <section class="faixa">
+    <div class="tres">
+      <div class="card"><h3>Produção por pessoa</h3><p>Criados, publicados, revisões e revalidações de cada um, com peso por tipo de entrega, meta por dia útil e comparação com o período anterior.</p></div>
+      <div class="card"><h3>Fluxo do quadro</h3><p>Tempo em cada coluna, gargalo, cards acima do prazo, lead time da criação à publicação e taxa de devolução na revisão.</p></div>
+      <div class="card"><h3>Venda pós-publicação</h3><p>Com o Mercado Livre conectado, cada card publicado é ligado ao anúncio novo e você vê quantos venderam nos primeiros dias, por quem criou.</p></div>
+    </div>
+  </section>
+  <section class="faixa" style="padding-top:0">
+    <div class="como">
+      <div><b>Crie a conta</b>Da sua empresa, em um minuto.</div>
+      <div><b>Conecte o Trello</b>Acesso só de leitura: nada muda no seu quadro.</div>
+      <div><b>Diga o que é cada coluna</b>Onde o card conta como criado, revisado e publicado, e o prazo de cada etapa.</div>
+      <div><b>Acompanhe</b>No computador, no celular ou no painel de TV do escritório.</div>
+    </div>
+  </section>
+  <section class="faixa" style="padding-top:0">
+    <div class="navy"><div><div class="eyebrow">Feito pela VECTA</div><h2>Veja com dados de uma loja fictícia<span class="ponto">.</span></h2></div><button class="btn" id="ver-demo-2">Abrir a demonstração →</button></div>
+  </section>
+</main>
+<footer><span>VECTA Pulse · um produto VECTA Consultoria</span><a href="https://vectaconsultoria.com.br/" style="color:inherit">vectaconsultoria.com.br</a></footer>
+<script type="module">
+  async function demo(b) {
+    b.disabled = true;
+    try {
+      const r = await fetch("/api/demo", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).erro || "Demonstração indisponível.");
+      location.href = "/app#/visao";
+    } catch (e) { const el = document.getElementById("demo-erro"); el.textContent = e.message; el.hidden = false; b.disabled = false; }
+  }
+  for (const id of ["ver-demo", "ver-demo-2"]) document.getElementById(id).addEventListener("click", (e) => demo(e.currentTarget));
+</script>
+</body>
+</html>
