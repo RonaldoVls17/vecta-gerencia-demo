@@ -17,6 +17,8 @@ vc.on("error", (...a) => erros.push("console.error: " + a.join(" ")));
 let falhas = 0;
 const ok = (c, m) => { console.log((c ? "  ✔ " : "  ✘ ") + m); if (!c) falhas++; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// título do anúncio pelo MLB (lido do aria-label do hexágono)
+const D_titulo = (mlb) => (dom.window.document.querySelector(`.hex[data-mlb="${mlb}"]`)?.getAttribute("aria-label") || "").replace(/, [^,]+$/, "");
 const dom = new JSDOM(html, {
   runScripts: "dangerously", pretendToBeVisual: true, virtualConsole: vc, url: "https://vectaconsultoria.com.br/demo/gerencia/",
   beforeParse(w) {
@@ -46,6 +48,22 @@ d.querySelector('#seg-sev [data-v="medio"]').click(); await sleep(300);
 ok([...d.querySelectorAll(".prob")].every((p) => p.classList.contains("medio")), "filtro de severidade");
 d.querySelector(".prob .go").click(); await sleep(400);
 ok(d.querySelector(".hex.sel")?.dataset.mlb === d.querySelector(".prob .go").dataset.mlb, "'Abrir o anúncio no mapa' seleciona o anúncio");
+// ficha lateral do anúncio
+const ficha = d.getElementById("ficha"), aberta = () => ficha.classList.contains("visivel") && !ficha.hidden;
+d.querySelector(".hex").dispatchEvent(new w.MouseEvent("click", { bubbles: true })); await sleep(500);
+ok(aberta() && /Preço agora/.test(txt("fx-corpo")) && /Margem se vender agora/.test(txt("fx-corpo")) && /Para onde vai cada venda/.test(txt("fx-corpo")) && /O que fazer/.test(txt("fx-corpo")), "clicar num hexágono abre a ficha com preço, margem, composição e o que fazer");
+ok(d.querySelectorAll("#fx-corpo .comp i").length >= 4 && !!d.querySelector("#fx-corpo .fx-graf svg"), "ficha: barra de composição e gráfico de vendas × visitas");
+d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await sleep(350);
+ok(!aberta(), "Esc fecha a ficha");
+d.querySelector(".prob .go").click(); await sleep(500);
+ok(aberta() && txt("fx-titulo") === D_titulo(d.querySelector(".prob .go").dataset.mlb), "'Ver o anúncio' abre a ficha do anúncio do problema");
+d.getElementById("fx-fechar").click(); await sleep(350);
+ok(!aberta(), "botão ✕ fecha a ficha");
+const ord = d.querySelector("#feed .ord[data-mlb]");
+ord.click(); await sleep(500);
+ok(aberta() && txt("fx-titulo").length > 3, "clicar num pedido ao vivo abre a ficha");
+d.getElementById("fx-fundo").click(); await sleep(350);
+ok(!aberta(), "clicar fora fecha a ficha");
 const antes = d.querySelectorAll("#feed .ord")[0]?.textContent;
 await sleep(4000);
 ok(/última venda há/.test(txt("lv")), "contador de última venda ativo");

@@ -247,8 +247,8 @@ function ligarMapa() {
   gs.addEventListener("mouseout", (e) => { if (e.target.closest(".hex")) tip.classList.remove("on"); });
   gs.addEventListener("focusin", (e) => { const g = e.target.closest(".hex"); if (g) mostrar(g); });
   gs.addEventListener("focusout", () => tip.classList.remove("on"));
-  gs.addEventListener("click", (e) => { const g = e.target.closest(".hex"); if (g) { tip.classList.remove("on"); selecionar(g.dataset.mlb); } });
-  gs.addEventListener("keydown", (e) => { const g = e.target.closest(".hex"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selecionar(g.dataset.mlb); } });
+  gs.addEventListener("click", (e) => { const g = e.target.closest(".hex"); if (g) { tip.classList.remove("on"); selecionar(g.dataset.mlb); abrirFicha(g.dataset.mlb, g); } });
+  gs.addEventListener("keydown", (e) => { const g = e.target.closest(".hex"); if (g && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selecionar(g.dataset.mlb); abrirFicha(g.dataset.mlb, g); } });
   addEventListener("scroll", () => tip.classList.remove("on"), { passive: true });
   for (const [id, k] of [["seg-grupo", "grupo"], ["seg-cor", "cor"]]) {
     $(id).addEventListener("click", (e) => {
@@ -339,13 +339,13 @@ async function renderProblemas() {
       <p class="cause">Causa provável: ${c.txt}</p>
       ${p.outros.length ? `<div class="mais">${p.outros.map((o) => `<span class="badge ${o.sev === "alto" ? "red" : "orange"}">${esc(o.nome)}</span>`).join("")}</div>` : ""}</div>
       <div class="side"><div class="imp"><span class="num">${brl(p.impacto)}</span><span class="lbl">${esc(p.rotImp)}</span></div>${lane(tls[i], c.desde)}
-      <button class="go" data-mlb="${p.a.mlb}">Abrir o anúncio no mapa ↑</button></div></article>`;
+      <button class="go" data-mlb="${p.a.mlb}">Ver o anúncio →</button></div></article>`;
   }).join("") : '<div class="empty">Nenhum problema nesta faixa.</div>';
   const alto = D.problemas.filter((p) => p.sev === "alto").length, medio = D.problemas.filter((p) => p.sev === "medio").length;
   $("prob-t").textContent = `${alto} anúncios críticos e ${medio} em atenção, do maior impacto para o menor`;
 }
 function ligarProblemas() {
-  $("probs").addEventListener("click", (e) => { const b = e.target.closest(".go"); if (b) selecionar(b.dataset.mlb, true); });
+  $("probs").addEventListener("click", (e) => { const b = e.target.closest(".go"); if (b) { selecionar(b.dataset.mlb); abrirFicha(b.dataset.mlb, b); } });
   $("seg-sev").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     S.sev = b.dataset.v; $("seg-sev").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
@@ -395,7 +395,7 @@ function renderLive() {
 }
 function linhaPedido(p, novo) {
   const mc = p.margem_pct < 0 ? "down" : p.margem_pct < 5 ? "flat" : "up";
-  return `<div class="ord${novo ? " novo" : ""}"><span class="h">${p.hora}</span><span class="t">${esc(p.titulo)}<small>${p.qtd} un. × ${brl2(p.preco)} · ${esc(p.tipo)}</small></span><span class="v">${brl2(p.valor)}<small class="${mc}">margem ${pct(p.margem_pct)}</small></span></div>`;
+  return `<div class="ord${novo ? " novo" : ""}" data-mlb="${p.mlb}" role="button" tabindex="0" aria-label="Ver o anúncio ${esc(p.titulo)}"><span class="h">${p.hora}</span><span class="t">${esc(p.titulo)}<small>${p.qtd} un. × ${brl2(p.preco)} · ${esc(p.tipo)}</small></span><span class="v">${brl2(p.valor)}<small class="${mc}">margem ${pct(p.margem_pct)}</small></span></div>`;
 }
 function renderFeed(novo) {
   $("feed").innerHTML = LV.pedidos.slice(0, 8).map((p, i) => linhaPedido(p, novo && i === 0 && !reduzMov)).join("");
@@ -412,7 +412,7 @@ function novoPedido() {
   let r = Math.random() * tot, a = cand[0];
   for (const c of cand) { r -= c.unidades; if (r <= 0) { a = c; break; } }
   const qtd = Math.random() < 0.12 ? 2 : 1, h = horaBR();
-  const p = { hora: `${String(h.h).padStart(2, "0")}:${String(h.m).padStart(2, "0")}`, titulo: a.titulo, tipo: a.tipo_anuncio, qtd, preco: a.preco, valor: a.preco * qtd, margem_pct: a.margem_atual_pct };
+  const p = { hora: `${String(h.h).padStart(2, "0")}:${String(h.m).padStart(2, "0")}`, mlb: a.mlb, titulo: a.titulo, tipo: a.tipo_anuncio, qtd, preco: a.preco, valor: a.preco * qtd, margem_pct: a.margem_atual_pct };
   LV.pedidos.unshift(p); LV.pedidos.length = Math.min(LV.pedidos.length, 30);
   LV.fat += p.valor; LV.un += qtd; LV.ultima = Date.now();
   LV.pontos.push({ t: h.h + h.m / 60 + h.s / 3600, v: LV.fat });
@@ -422,7 +422,7 @@ async function iniciarLive() {
   const prods = (D.hojeDet?.produtos || []).slice(0, 8);
   const dets = await Promise.all(prods.map((p) => detalhe(p.mlb)));
   const ped = [];
-  dets.forEach((d, i) => (d?.hoje?.vendas || []).forEach((v) => ped.push({ hora: v.hora, titulo: prods[i].titulo, tipo: d.tipo_anuncio, qtd: v.quantidade, preco: v.preco_unit, valor: v.valor, margem_pct: v.margem_pct })));
+  dets.forEach((d, i) => (d?.hoje?.vendas || []).forEach((v) => ped.push({ hora: v.hora, mlb: prods[i].mlb, titulo: prods[i].titulo, tipo: d.tipo_anuncio, qtd: v.quantidade, preco: v.preco_unit, valor: v.valor, margem_pct: v.margem_pct })));
   LV.pedidos = ped.sort((x, y) => (x.hora < y.hora ? 1 : -1));
   renderFeed(false); renderLive();
   // ritmo de vitrine: um pedido a cada 10–20 s (escolhido pelo volume de vendas de cada anúncio)
@@ -447,6 +447,95 @@ function renderFluxo() {
     ${fontes.map((f, i) => `<g transform="translate(0 ${y(i) - 17})"><rect width="140" height="34" rx="17" fill="#1E293B" stroke="#334155"/><text x="12" y="21" font-size="12" fill="#E2E8F0">${f}</text></g>`).join("")}
     ${saidas.map((s, i) => `<g transform="translate(380 ${y(i) - 17})"><rect width="140" height="34" rx="17" fill="#1E293B" stroke="#334155"/><text x="12" y="21" font-size="12" fill="#E2E8F0">${s}</text></g>`).join("")}
     <g transform="translate(260 125)"><circle r="42" fill="#0F172A" stroke="#38BDF8" stroke-width="2"/><text text-anchor="middle" y="-2" font-size="12" font-weight="600" fill="#F8FAFC">Gerência</text><text text-anchor="middle" y="14" font-size="9.5" fill="#94A3B8">a cada 10 min</text></g></svg>`;
+}
+
+// ---------------------------------------------------------------- ficha lateral do anúncio (só o essencial)
+let fichaOrigem = null, fichaAtual = null; // fichaAtual: MLB da ficha aberta (null = fechada)
+function graficoDiario(serie) {
+  const s = serie || [];
+  if (!s.length) return '<div class="empty">Sem histórico no período.</div>';
+  const W = 400, H = 120, pb = 18, maxU = Math.max(1, ...s.map((x) => x.unidades || 0)), maxV = Math.max(1, ...s.map((x) => x.visitas || 0));
+  const bw = W / s.length;
+  const barras = s.map((x, i) => { const h = ((x.unidades || 0) / maxU) * (H - pb - 8); return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(H - pb - h).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="#0284C7" opacity=".75"/>`; }).join("");
+  const linha = s.map((x, i) => (i ? "L" : "M") + (i * bw + bw / 2).toFixed(1) + " " + (H - pb - ((x.visitas || 0) / maxV) * (H - pb - 8)).toFixed(1)).join("");
+  const datas = [0, Math.floor(s.length / 2), s.length - 1].map((i) => `<text x="${(i * bw + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : i === s.length - 1 ? "end" : "middle"}">${ddmm(s[i].data)}</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vendas e visitas por dia nos últimos 30 dias">${barras}<path d="${linha}" fill="none" stroke="#7C3AED" stroke-width="1.6"/>${datas}</svg>
+    <div class="leg"><span><i style="background:#0284C7"></i>vendas (un.)</span><span><i style="background:#7C3AED;height:2px"></i>visitas</span></div>`;
+}
+function composicao(det, a) {
+  const c = det?.precificacao?.composicao;
+  const preco = det?.preco?.atual ?? a.preco;
+  if (!c || !preco) return "";
+  const partes = [
+    ["Custo", c.custo, "#0F172A"], ["Frete", c.frete, "#64748B"], ["Comissão ML", c.comissao, "#F59E0B"],
+    ["Imposto", c.imposto, "#94A3B8"], ["Operação", (c.operacao || 0) + (c.armazenagem || 0), "#CBD5E1"],
+  ].filter((p) => p[1] > 0);
+  const custos = partes.reduce((s, p) => s + p[1], 0), lucro = c.liquido ?? preco - custos;
+  const total = Math.max(preco, custos);
+  const seg = partes.map(([n, v, cor]) => `<i style="width:${((v / total) * 100).toFixed(2)}%;background:${cor}" title="${n}: ${brl2(v)}"></i>`).join("") +
+    (lucro > 0 ? `<i style="width:${((lucro / total) * 100).toFixed(2)}%;background:#10B981" title="Lucro: ${brl2(lucro)}"></i>` : "");
+  const marca = lucro < 0 ? `<b class="preco-marca" style="left:${((preco / total) * 100).toFixed(2)}%" title="Preço de venda"></b>` : "";
+  const leg = partes.map(([n, v, cor]) => `<span><i style="background:${cor}"></i>${n} <b>${brl2(v)}</b></span>`).join("") +
+    `<span><i style="background:${lucro >= 0 ? "#10B981" : "#E11D48"}"></i>${lucro >= 0 ? "Lucro" : "Prejuízo"} <b class="${lucro >= 0 ? "up" : "down"}">${brl2(lucro)}</b></span>`;
+  return `<div class="fx-sec"><span class="lbl">Para onde vai cada venda de ${brl2(preco)}</span><div class="comp">${seg}${marca}</div><div class="comp-leg">${leg}</div>
+    ${lucro < 0 ? `<p class="fx-alerta">Os custos passam o preço em ${brl2(-lucro)}: a linha marca onde o preço termina.</p>` : ""}</div>`;
+}
+async function abrirFicha(mlb, origem) {
+  const a = D.porMlb.get(mlb); if (!a) return;
+  fichaOrigem = origem || document.activeElement;
+  fichaAtual = mlb;
+  const f = $("ficha");
+  $("fx-titulo").textContent = a.titulo;
+  $("fx-corpo").innerHTML = '<div class="loading">carregando…</div>';
+  f.hidden = false; $("fx-fundo").hidden = false;
+  requestAnimationFrame(() => { f.classList.add("visivel"); $("fx-fundo").classList.add("visivel"); });
+  document.body.classList.add("ficha-aberta");
+  $("fx-fechar").focus({ preventScroll: true });
+  const [det, se] = await Promise.all([detalhe(mlb), serie(mlb)]);
+  if (fichaAtual !== mlb) return; // fechou ou trocou de anúncio enquanto carregava
+  const pr = det?.preco || {}, est = det?.estoque || {}, hj = det?.hoje || {};
+  const mAgora = pr.margem_atual_pct ?? a.margem_atual_pct, rAgora = pr.margem_atual_rs ?? a.margem_atual_rs;
+  const vFat = ((a.faturamento - a.faturamento_anterior) / (a.faturamento_anterior || 1)) * 100;
+  const probs = a.probs.filter((p) => p.sev !== "baixo");
+  const nivel = { zerado: "down", critico: "down", baixo: "down" }[est.nivel] || "flat";
+  $("fx-corpo").innerHTML = `
+    <div class="fx-meta">${esc(a.mlb)} · SKU ${esc(a.sku)} · ${esc(a.marca)}</div>
+    <div class="fx-badges"><span class="badge" style="background:${COR[a.estado]}1f;color:${a.estado === "parado" ? "#475569" : COR[a.estado]}">● ${NOME_ESTADO[a.estado]}</span><span class="badge">${esc(a.tipo_anuncio)}</span>${a.full ? '<span class="badge blue">Full</span>' : ""}${/^activ/i.test(a.status) ? '<span class="badge green">Ativo</span>' : '<span class="badge orange">Pausado</span>'}</div>
+    <div class="fx-k">
+      <div><span class="lbl">Preço agora</span><span class="num">${brl2(pr.atual ?? a.preco)}</span><small>${pr.ontem && Math.abs(pr.ontem - (pr.atual ?? a.preco)) > 0.005 ? `ontem ${brl2(pr.ontem)}` : "sem mudança desde ontem"}</small></div>
+      <div><span class="lbl">Margem se vender agora</span><span class="num ${mAgora < 0 ? "down" : mAgora < 5 ? "warn" : "up"}">${pct(mAgora)}</span><small>${brl2(rAgora)} por unidade</small></div>
+      <div><span class="lbl">Vendas · 30 dias</span><span class="num">${nf0.format(a.unidades)} un.</span><small class="${classeVar(a.vari)}">${sinal(a.vari, 0)} vs 30 dias anteriores</small></div>
+      <div><span class="lbl">Estoque no ERP</span><span class="num">${nf0.format(est.saldo ?? a.estoque)} un.</span><small class="${nivel}">${est.cobertura_dias != null ? `cobre ${nf0.format(est.cobertura_dias)} dias` : "—"}</small></div>
+    </div>
+    ${probs.length ? `<div class="fx-probs">${probs.map((p) => `<span class="badge ${p.sev === "alto" ? "red" : "orange"}">${esc(p.nome)}</span>`).join("")}</div>` : ""}
+    ${composicao(det, a)}
+    <div class="fx-sec"><span class="lbl">Vendas e visitas · 30 dias</span><div class="fx-graf">${graficoDiario(se?.serie)}</div>
+      <div class="fx-linha"><span>Faturamento <b>${brl(a.faturamento)}</b> <em class="${classeVar(vFat)}">${sinal(vFat, 0)}</em></span><span>Conversão <b>${pct(a.conv, 2)}</b></span><span>Hoje <b>${nf0.format(hj.unidades || 0)} un.</b>${hj.ultima_hora ? ` · última às ${hj.ultima_hora}` : ""}</span></div></div>
+    <div class="todo"><b>O que fazer</b><ul>${acoes(a, det).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>`;
+}
+function fecharFicha() {
+  const f = $("ficha"); if (fichaAtual === null) return;
+  fichaAtual = null;
+  f.classList.remove("visivel"); $("fx-fundo").classList.remove("visivel");
+  document.body.classList.remove("ficha-aberta");
+  setTimeout(() => { if (fichaAtual === null) { f.hidden = true; $("fx-fundo").hidden = true; } }, reduzMov ? 0 : 260);
+  if (fichaOrigem && document.contains(fichaOrigem)) fichaOrigem.focus({ preventScroll: true });
+}
+function ligarFicha() {
+  $("fx-fechar").addEventListener("click", fecharFicha);
+  $("fx-fundo").addEventListener("click", fecharFicha);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") fecharFicha();
+    if (e.key === "Tab" && fichaAtual !== null) { // mantém o foco dentro da ficha
+      const foc = [...$("ficha").querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])")];
+      if (!foc.length) return;
+      const [p, u] = [foc[0], foc[foc.length - 1]];
+      if (e.shiftKey && document.activeElement === p) { e.preventDefault(); u.focus(); }
+      else if (!e.shiftKey && document.activeElement === u) { e.preventDefault(); p.focus(); }
+    }
+  });
+  $("feed").addEventListener("click", (e) => { const o = e.target.closest(".ord[data-mlb]"); if (o) abrirFicha(o.dataset.mlb, o); });
+  $("feed").addEventListener("keydown", (e) => { const o = e.target.closest(".ord[data-mlb]"); if (o && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirFicha(o.dataset.mlb, o); } });
 }
 
 // ---------------------------------------------------------------- início
@@ -480,7 +569,7 @@ async function iniciar() {
 
   renderSaude(); tickerVivo();
   renderMapa(); ligarMapa();
-  ligarProblemas(); renderProblemas();
+  ligarProblemas(); renderProblemas(); ligarFicha();
   renderFluxo();
   const primeiro = D.problemas[0]?.a.mlb || D.itens[0].mlb;
   await selecionar(primeiro);

@@ -208,6 +208,51 @@ h2 { font-size: clamp(22px, 3vw, 38px); line-height: 1.08; }
 footer { padding: 0 0 40px; color: var(--muted); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .14em; }
 footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 22px; }
 
+/* ---------- ficha lateral do anúncio ---------- */
+.fx-fundo { position: fixed; inset: 0; z-index: 60; background: rgba(15,23,42,.38); opacity: 0; transition: opacity .25s; }
+.fx-fundo.visivel { opacity: 1; }
+.ficha { position: fixed; z-index: 61; top: 10px; right: 10px; bottom: 10px; width: min(480px, calc(100vw - 20px)); background: var(--card); border-radius: var(--r); box-shadow: 0 24px 60px -16px rgba(15,23,42,.45); display: flex; flex-direction: column; transform: translateX(calc(100% + 24px)); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
+.ficha.visivel { transform: none; }
+body.ficha-aberta { overflow: hidden; }
+.fx-topo { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 22px 24px 16px; border-bottom: 1px solid var(--line); }
+.fx-topo .eyebrow { margin-bottom: 6px; }
+.fx-topo h3 { margin: 0; font-family: var(--head); font-stretch: 125%; font-weight: 800; text-transform: uppercase; font-size: 18px; line-height: 1.2; color: var(--ink2); }
+.fx-fechar { flex: none; width: 40px; height: 40px; border-radius: 999px; border: 0; background: var(--warm); color: var(--ink2); font-size: 15px; cursor: pointer; }
+.fx-fechar:hover { background: var(--ink2); color: #fff; }
+.fx-corpo { overflow-y: auto; padding: 16px 24px 28px; overscroll-behavior: contain; }
+.fx-meta { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.fx-badges { margin-top: 10px; }
+.fx-k { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.fx-k > div { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.fx-k .num { display: block; font-size: 22px; margin: 2px 0; }
+.fx-k small { display: block; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.fx-k small.up { color: var(--green); } .fx-k small.down { color: var(--red); }
+.num.warn { color: var(--orange); }
+.fx-probs { margin-top: 12px; }
+.fx-sec { margin-top: 20px; }
+.comp { position: relative; display: flex; height: 14px; border-radius: 999px; overflow: visible; background: var(--line); margin-top: 10px; }
+.comp i { display: block; height: 100%; }
+.comp i:first-child { border-radius: 999px 0 0 999px; } .comp i:last-of-type { border-radius: 0 999px 999px 0; }
+.preco-marca { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--red); border-radius: 2px; }
+.comp-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.comp-leg span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.comp-leg i, .leg i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.comp-leg b { font-family: var(--mono); font-weight: 600; color: var(--ink2); }
+.fx-alerta { margin: 10px 0 0; font-size: 13px; color: #BE123C; background: #FFE4E6; border-radius: 12px; padding: 8px 12px; }
+.fx-graf { margin-top: 10px; }
+.fx-graf svg { width: 100%; height: auto; display: block; }
+.fx-graf text { font-family: var(--mono); font-size: 10px; fill: var(--soft); }
+.leg { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.leg span { display: inline-flex; align-items: center; gap: 6px; }
+.fx-linha { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.fx-linha b { font-family: var(--mono); font-weight: 600; color: var(--ink2); }
+.fx-linha em { font-style: normal; font-family: var(--mono); font-size: 12px; }
+.ficha .todo { margin-top: 20px; }
+.ord[data-mlb] { cursor: pointer; }
+.ord[data-mlb]:hover { background: var(--bg2); }
+@media (max-width: 560px) { .ficha { top: auto; right: 0; left: 0; bottom: 0; width: 100%; max-height: 92vh; border-radius: var(--r) var(--r) 0 0; transform: translateY(105%); } .fx-topo, .fx-corpo { padding-left: 18px; padding-right: 18px; } }
+@media (prefers-reduced-motion: reduce) { .ficha, .fx-fundo { transition: none; } }
+
 .loading { padding: 60px 0; text-align: center; color: var(--muted); font-family: var(--mono); font-size: 13px; }
 
 @media (max-width: 1050px) {

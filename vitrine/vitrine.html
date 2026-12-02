@@ -43,7 +43,7 @@
         <div>
           <div class="eyebrow">Mapa de anúncios</div>
           <h2 id="mapa-t">Cada hexágono é um anúncio</h2>
-          <p class="lead">Clique em um anúncio para ver de que ele depende: custo do ERP, preço, frete, estoque e campanha de ADS, com os eventos que mudaram o resultado.</p>
+          <p class="lead">Clique em um anúncio para abrir a ficha dele. Ao lado, o mapa mostra de que ele depende: custo do ERP, preço, frete, estoque e campanha de ADS, com os eventos que mudaram o resultado.</p>
         </div>
         <div class="ctrls">
           <div><span class="seg-l">agrupar</span> <span class="seg" id="seg-grupo" role="group" aria-label="Agrupar">
@@ -108,6 +108,12 @@
 </main>
 <footer><div class="wrap"><span>VECTA Consultoria · TI que move operações</span><span>Demonstração: nenhum dado desta página é real.</span></div></footer>
 <div class="tip" id="tip" role="tooltip"></div>
+<div class="fx-fundo" id="fx-fundo" hidden></div>
+<aside class="ficha" id="ficha" role="dialog" aria-modal="true" aria-labelledby="fx-titulo" hidden>
+  <div class="fx-topo"><div><span class="eyebrow">Ficha do anúncio</span><h3 id="fx-titulo">Anúncio</h3></div>
+    <button class="fx-fechar" id="fx-fechar" aria-label="Fechar a ficha">✕</button></div>
+  <div class="fx-corpo" id="fx-corpo"></div>
+</aside>
 <script>/*JS*/</script>
 </body>
 </html>
