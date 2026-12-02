@@ -103,7 +103,7 @@ async function vitrine() {
   const dir = path.join(AQUI, "vitrine");
   let html = fs.readFileSync(path.join(dir, "vitrine.html"), "utf8");
   const css = fs.readFileSync(path.join(dir, "vitrine.css"), "utf8");
-  const logo = fs.readFileSync(path.join(AQUI, "assets", "vecta-logo-claro.svg"), "utf8");
+  const logo = fs.readFileSync(path.join(AQUI, "assets", "vecta-logo.svg"), "utf8");
   const js = await empacotar("vitrine/vitrine.js");
   html = html.replace("/*CSS*/", () => css).replace("<!--LOGO-->", () => logo).replace("/*JS*/", () => inline(js));
   html = html.split(BANCO[0]).join(BANCO[1]);
