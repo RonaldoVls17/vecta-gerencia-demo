@@ -51,8 +51,16 @@ ok(d.querySelector(".hex.sel")?.dataset.mlb === d.querySelector(".prob .go").dat
 // ficha lateral do anúncio
 const ficha = d.getElementById("ficha"), aberta = () => ficha.classList.contains("visivel") && !ficha.hidden;
 d.querySelector(".hex").dispatchEvent(new w.MouseEvent("click", { bubbles: true })); await sleep(500);
-ok(aberta() && /Preço agora/.test(txt("fx-corpo")) && /Margem se vender agora/.test(txt("fx-corpo")) && /Para onde vai cada venda/.test(txt("fx-corpo")) && /O que fazer/.test(txt("fx-corpo")), "clicar num hexágono abre a ficha com preço, margem, composição e o que fazer");
-ok(d.querySelectorAll("#fx-corpo .comp i").length >= 4 && !!d.querySelector("#fx-corpo .fx-graf svg"), "ficha: barra de composição e gráfico de vendas × visitas");
+const corpoF = txt("fx-corpo");
+ok(aberta() && ["Vendas hoje", "Margem de hoje", "Preço agora", "Se vender agora", "Estoque no ERP", "Ritmo", "No período", "Margem do período"].every((t) => corpoF.includes(t)), "ficha: os 8 indicadores da gaveta do Gerência");
+ok(["O que fazer", "Vendas de hoje", "Hoje × período", "Para onde vai cada venda", "Alerta de venda", "Números do período", "Vendas e visitas por dia"].every((t) => corpoF.includes(t)), "ficha: o que fazer, vendas de hoje, hoje × período, composição, alerta, estoque e números do período");
+ok(d.querySelectorAll("#fx-corpo .fx-mapa path").length === 27 && /Região que mais compra/.test(corpoF), "ficha: mapa do Brasil com os 27 estados e a região que mais compra");
+ok(d.querySelectorAll("#fx-corpo .fx-cal polygon").length >= 85, "ficha: calendário de vendas em hexágonos (90 dias)");
+ok(/Linha do tempo/.test(corpoF) && d.querySelectorAll("#fx-tl .fx-2g svg").length === 2 && d.querySelectorAll("#fx-tl tbody tr").length >= 1, "ficha: linha do tempo com os dois gráficos e 'O que mudou'");
+d.querySelector('#fx-seg [data-dias="30"]').click(); await sleep(300);
+ok(d.querySelector('#fx-seg [data-dias="30"]').getAttribute("aria-pressed") === "true" && /→/.test(txt("fx-tl")), "trocar a linha do tempo para 30 dias");
+d.querySelector('[data-alerta="on"]').click(); await sleep(300);
+ok(/Vigiando/.test(txt("fx-corpo")), "ligar o alerta de venda");
 d.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await sleep(350);
 ok(!aberta(), "Esc fecha a ficha");
 d.querySelector(".prob .go").click(); await sleep(500);

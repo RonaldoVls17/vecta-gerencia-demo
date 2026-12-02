@@ -1,6 +1,7 @@
 // Vitrine do VECTA Gerência: uma página única, no estilo de painel de observabilidade.
 // Os dados vêm do mesmo mock do sistema (src/mock.js), executado aqui no navegador.
 import { handleMock } from "@gerencia/mock";
+import mapaBR from "@svg-maps/brazil"; // contorno dos estados (CC BY 4.0, Victor Cazanave)
 
 // ---------------------------------------------------------------- utilidades
 const $ = (id) => document.getElementById(id);
@@ -412,7 +413,7 @@ function novoPedido() {
   let r = Math.random() * tot, a = cand[0];
   for (const c of cand) { r -= c.unidades; if (r <= 0) { a = c; break; } }
   const qtd = Math.random() < 0.12 ? 2 : 1, h = horaBR();
-  const p = { hora: `${String(h.h).padStart(2, "0")}:${String(h.m).padStart(2, "0")}`, mlb: a.mlb, titulo: a.titulo, tipo: a.tipo_anuncio, qtd, preco: a.preco, valor: a.preco * qtd, margem_pct: a.margem_atual_pct };
+  const p = { hora: `${String(h.h).padStart(2, "0")}:${String(h.m).padStart(2, "0")}`, mlb: a.mlb, titulo: a.titulo, tipo: a.tipo_anuncio, qtd, preco: a.preco, valor: a.preco * qtd, margem_pct: a.margem_atual_pct, vivo: true };
   LV.pedidos.unshift(p); LV.pedidos.length = Math.min(LV.pedidos.length, 30);
   LV.fat += p.valor; LV.un += qtd; LV.ultima = Date.now();
   LV.pontos.push({ t: h.h + h.m / 60 + h.s / 3600, v: LV.fat });
@@ -449,69 +450,259 @@ function renderFluxo() {
     <g transform="translate(260 125)"><circle r="42" fill="#0F172A" stroke="#38BDF8" stroke-width="2"/><text text-anchor="middle" y="-2" font-size="12" font-weight="600" fill="#F8FAFC">Gerência</text><text text-anchor="middle" y="14" font-size="9.5" fill="#94A3B8">a cada 10 min</text></g></svg>`;
 }
 
-// ---------------------------------------------------------------- ficha lateral do anúncio (só o essencial)
+// ---------------------------------------------------------------- ficha lateral do anúncio
+// Mesmo conteúdo da gaveta do Gerência, no layout da vitrine, com o mapa do Brasil,
+// o calendário de vendas em hexágonos e a linha do tempo de preço, custo, frete e margem.
 let fichaOrigem = null, fichaAtual = null; // fichaAtual: MLB da ficha aberta (null = fechada)
+const FX = { dias: 90, alertas: new Map() };
+const dataBR = (s) => (s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : "—");
+const horaDe = (s) => { // "AAAA-MM-DD HH:MM:SS" em UTC -> HH:MM de Brasília
+  if (!s) return "—";
+  const d = new Date(s.replace(" ", "T") + (s.endsWith("Z") ? "" : "Z"));
+  return isNaN(d) ? "—" : new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(d);
+};
+const kv = (l, v, extra = "") => `<div><span class="lbl">${l}</span><b>${v}</b>${extra}</div>`;
+const chip = (v, d = 1) => `<span class="chip-v ${classeVar(v)}">${v > 0 ? "▲" : v < 0 ? "▼" : "■"} ${sinal(v, d)}</span>`;
+
+// ---- estados (UF): distribuição fictícia, estável por anúncio, com o peso do e-commerce de cada estado
+const UF_PESO = { sp: 32, rj: 11, mg: 10, pr: 6, rs: 6, sc: 5, ba: 4.5, go: 3, pe: 3, df: 2.5, ce: 2.5, es: 2, pa: 1.8, mt: 1.5, ms: 1.3, am: 1.2, ma: 1.2, pb: 1, rn: 1, al: 0.8, pi: 0.8, se: 0.6, ro: 0.6, to: 0.5, ac: 0.2, ap: 0.2, rr: 0.2 };
+const REGIAO = { Norte: ["ac", "ap", "am", "pa", "ro", "rr", "to"], Nordeste: ["al", "ba", "ce", "ma", "pb", "pe", "pi", "rn", "se"], "Centro-Oeste": ["df", "go", "mt", "ms"], Sudeste: ["es", "mg", "rj", "sp"], Sul: ["pr", "rs", "sc"] };
+function semente(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } h += 0x6d2b79f5; h = Math.imul(h ^ (h >>> 15), h | 1); h ^= h + Math.imul(h ^ (h >>> 7), h | 61); return ((h ^ (h >>> 14)) >>> 0) / 4294967296; }
+function vendasPorUF(a) {
+  const pesos = Object.entries(UF_PESO).map(([uf, p]) => [uf, p * (0.45 + 1.1 * semente(a.mlb + uf))]);
+  const tot = pesos.reduce((s, [, p]) => s + p, 0), n = a.unidades;
+  const base = pesos.map(([uf, p]) => { const x = (p / tot) * n; return { uf, un: Math.floor(x), resto: x - Math.floor(x) }; });
+  let falta = n - base.reduce((s, b) => s + b.un, 0);
+  base.slice().sort((x, y) => y.resto - x.resto).forEach((b) => { if (falta > 0) { b.un++; falta--; } });
+  return Object.fromEntries(base.map((b) => [b.uf, b.un]));
+}
+function mapaBrasil(a) {
+  const M = D.mapa; if (!M) return "";
+  const un = vendasPorUF(a), tot = Math.max(1, a.unidades), max = Math.max(1, ...Object.values(un));
+  const cor = (v) => { if (!v) return "#F1F5F9"; const t = Math.sqrt(v / max); const c1 = [224, 242, 254], c2 = [2, 132, 199], c3 = [12, 74, 110];
+    const m = (x, y, f) => x.map((k, i) => Math.round(k + (y[i] - k) * f)); return `rgb(${(t < 0.6 ? m(c1, c2, t / 0.6) : m(c2, c3, (t - 0.6) / 0.4)).join(",")})`; };
+  const nome = Object.fromEntries(M.locations.map((l) => [l.id, l.name]));
+  const paths = M.locations.map((l) => `<path d="${l.path}" fill="${cor(un[l.id])}" stroke="#fff" stroke-width="1.2"><title>${esc(l.name)}: ${nf0.format(un[l.id] || 0)} un. (${pct(((un[l.id] || 0) / tot) * 100, 1)})</title></path>`).join("");
+  const top = Object.entries(un).sort((x, y) => y[1] - x[1]).slice(0, 6);
+  const reg = Object.entries(REGIAO).map(([r, ufs]) => [r, ufs.reduce((s, u) => s + (un[u] || 0), 0)]).sort((x, y) => y[1] - x[1]);
+  return `<div class="fx-mapa"><svg viewBox="${M.viewBox}" role="img" aria-label="Vendas por estado nos últimos 30 dias">${paths}</svg>
+    <div><div class="fx-uf">${top.map(([uf, v], i) => `<div><span class="uf">${uf.toUpperCase()}</span><span class="nm">${esc(nome[uf])}</span><i style="width:${((v / top[0][1]) * 100).toFixed(1)}%;opacity:${1 - i * 0.12}"></i><b>${nf0.format(v)} un.</b><small>${pct((v / tot) * 100, 0)}</small></div>`).join("")}</div>
+    <p class="fx-reg">Região que mais compra: <b>${reg[0][0]}</b> (${pct((reg[0][1] / tot) * 100, 0)}). ${reg.slice(1, 3).map(([r, v]) => `${r} ${pct((v / tot) * 100, 0)}`).join(" · ")}.</p></div></div>
+    <p class="fx-cred">Pelo estado do endereço de entrega dos pedidos. Mapa: svg-maps (Victor Cazanave), CC BY 4.0.</p>`;
+}
+
+// ---- calendário de vendas em hexágonos (uma coluna por semana, uma linha por dia da semana)
+function calendarioHex(tl) {
+  const s = (tl?.serie || []).slice(-91);
+  if (!s.length) return '<div class="empty">Sem histórico.</div>';
+  const evDias = new Set((tl.eventos || []).map((e) => e.data));
+  const r = 11, w = Math.sqrt(3) * r, dx = w, dy = r * 1.5;
+  const dow = (d) => new Date(d + "T12:00:00Z").getUTCDay();
+  const v = s.map((x) => x.unidades || 0).filter((x) => x > 0).sort((a, b) => a - b);
+  const q = [0.25, 0.5, 0.75].map((f) => v[Math.floor(f * (v.length - 1))] || 1);
+  const nivel = (u) => (!u ? 0 : u <= q[0] ? 1 : u <= q[1] ? 2 : u <= q[2] ? 3 : 4);
+  const CORES = ["#E2E8F0", "#BAE6FD", "#38BDF8", "#0284C7", "#0C4A6E"];
+  const poly = Array.from({ length: 6 }, (_, k) => { const ang = (Math.PI / 180) * (60 * k - 30); return [(r * 0.94 * Math.cos(ang)).toFixed(2), (r * 0.94 * Math.sin(ang)).toFixed(2)].join(","); }).join(" ");
+  let col = 0; const offset = dow(s[0].data);
+  const hs = s.map((x, i) => {
+    const lin = (offset + i) % 7; col = Math.floor((offset + i) / 7);
+    const cx = 30 + col * dx + (lin % 2 ? dx / 2 : 0), cy = 16 + lin * dy;
+    const ev = evDias.has(x.data);
+    return `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)})"><polygon points="${poly}" fill="${CORES[nivel(x.unidades)]}"${ev ? ' stroke="#E11D48" stroke-width="1.6"' : ""}/><title>${dataBR(x.data)}: ${nf0.format(x.unidades || 0)} venda(s)${ev ? " · mudança de preço/custo" : ""}</title></g>`;
+  }).join("");
+  const W = 30 + (col + 1) * dx + dx, H = 16 + 6 * dy + r + 16;
+  const dias = ["D", "S", "T", "Q", "Q", "S", "S"].map((d, i) => `<text x="12" y="${(16 + i * dy + 3.5).toFixed(1)}">${d}</text>`).join("");
+  const meses = []; let ult = "";
+  s.forEach((x, i) => { const m = x.data.slice(5, 7); if (m !== ult) { ult = m; const c = Math.floor((offset + i) / 7); meses.push(`<text x="${(30 + c * dx).toFixed(1)}" y="${(H - 3).toFixed(1)}">${["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][Number(m) - 1]}</text>`); } });
+  return `<svg class="fx-cal" width="${(W * 1.25).toFixed(0)}" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Vendas por dia nos últimos 90 dias">${dias}${hs}${meses.join("")}</svg>
+    <div class="leg">menos ${CORES.map((c) => `<i style="background:${c}"></i>`).join("")} mais <span><i style="background:#fff;border:1.6px solid #E11D48"></i>mudança de preço ou custo</span></div>`;
+}
+
+// ---- gráfico diário de vendas (barras) e visitas (linha), com eixos
 function graficoDiario(serie) {
   const s = serie || [];
   if (!s.length) return '<div class="empty">Sem histórico no período.</div>';
-  const W = 400, H = 120, pb = 18, maxU = Math.max(1, ...s.map((x) => x.unidades || 0)), maxV = Math.max(1, ...s.map((x) => x.visitas || 0));
-  const bw = W / s.length;
-  const barras = s.map((x, i) => { const h = ((x.unidades || 0) / maxU) * (H - pb - 8); return `<rect x="${(i * bw + 1).toFixed(1)}" y="${(H - pb - h).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="#0284C7" opacity=".75"/>`; }).join("");
-  const linha = s.map((x, i) => (i ? "L" : "M") + (i * bw + bw / 2).toFixed(1) + " " + (H - pb - ((x.visitas || 0) / maxV) * (H - pb - 8)).toFixed(1)).join("");
-  const datas = [0, Math.floor(s.length / 2), s.length - 1].map((i) => `<text x="${(i * bw + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : i === s.length - 1 ? "end" : "middle"}">${ddmm(s[i].data)}</text>`).join("");
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vendas e visitas por dia nos últimos 30 dias">${barras}<path d="${linha}" fill="none" stroke="#7C3AED" stroke-width="1.6"/>${datas}</svg>
-    <div class="leg"><span><i style="background:#0284C7"></i>vendas (un.)</span><span><i style="background:#7C3AED;height:2px"></i>visitas</span></div>`;
+  const W = 460, H = 190, pl = 26, pr = 34, pt = 8, pb = 22, iw = W - pl - pr, ih = H - pt - pb;
+  const maxU = Math.max(1, ...s.map((x) => x.unidades || 0)), maxV = Math.max(1, ...s.map((x) => x.visitas || 0));
+  const bw = iw / s.length, X = (i) => pl + i * bw;
+  const barras = s.map((x, i) => { const h = ((x.unidades || 0) / maxU) * ih; return `<rect x="${(X(i) + 1).toFixed(1)}" y="${(pt + ih - h).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="#0F172A"><title>${dataBR(x.data)}: ${x.unidades || 0} un. · ${nf0.format(x.visitas || 0)} visitas</title></rect>`; }).join("");
+  const linha = s.map((x, i) => (i ? "L" : "M") + (X(i) + bw / 2).toFixed(1) + " " + (pt + ih - ((x.visitas || 0) / maxV) * ih).toFixed(1)).join("");
+  const ticks = [0, 0.5, 1].map((f) => `<line x1="${pl}" x2="${W - pr}" y1="${(pt + ih - f * ih).toFixed(1)}" y2="${(pt + ih - f * ih).toFixed(1)}" stroke="#E2E8F0"/><text x="${pl - 5}" y="${(pt + ih - f * ih + 3.5).toFixed(1)}" text-anchor="end">${nf0.format(maxU * f)}</text><text x="${W - pr + 5}" y="${(pt + ih - f * ih + 3.5).toFixed(1)}">${nf0.format(maxV * f)}</text>`).join("");
+  const datas = [0, Math.floor(s.length / 2), s.length - 1].map((i) => `<text x="${(X(i) + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle">${ddmm(s[i].data)}</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Vendas e visitas por dia">${ticks}${barras}<path d="${linha}" fill="none" stroke="#F59E0B" stroke-width="2"/>${datas}</svg>
+    <div class="leg"><span><i style="background:#0F172A"></i>vendas (un., eixo da esquerda)</span><span><i style="background:#F59E0B;height:3px"></i>visitas (eixo da direita)</span></div>`;
 }
+
+// ---- composição do preço
 function composicao(det, a) {
   const c = det?.precificacao?.composicao;
   const preco = det?.preco?.atual ?? a.preco;
   if (!c || !preco) return "";
-  const partes = [
-    ["Custo", c.custo, "#0F172A"], ["Frete", c.frete, "#64748B"], ["Comissão ML", c.comissao, "#F59E0B"],
-    ["Imposto", c.imposto, "#94A3B8"], ["Operação", (c.operacao || 0) + (c.armazenagem || 0), "#CBD5E1"],
-  ].filter((p) => p[1] > 0);
-  const custos = partes.reduce((s, p) => s + p[1], 0), lucro = c.liquido ?? preco - custos;
-  const total = Math.max(preco, custos);
-  const seg = partes.map(([n, v, cor]) => `<i style="width:${((v / total) * 100).toFixed(2)}%;background:${cor}" title="${n}: ${brl2(v)}"></i>`).join("") +
-    (lucro > 0 ? `<i style="width:${((lucro / total) * 100).toFixed(2)}%;background:#10B981" title="Lucro: ${brl2(lucro)}"></i>` : "");
+  const partes = [["Custo", c.custo, "#0F172A"], ["Frete", c.frete, "#64748B"], ["Comissão ML", c.comissao, "#F59E0B"], ["Imposto", c.imposto, "#94A3B8"], ["Operação", (c.operacao || 0) + (c.armazenagem || 0), "#CBD5E1"]].filter((p) => p[1] > 0);
+  const custos = partes.reduce((s, p) => s + p[1], 0), lucro = c.liquido ?? preco - custos, total = Math.max(preco, custos);
+  const seg = partes.map(([n, v, cor]) => `<i style="width:${((v / total) * 100).toFixed(2)}%;background:${cor}" title="${n}: ${brl2(v)}"></i>`).join("") + (lucro > 0 ? `<i style="width:${((lucro / total) * 100).toFixed(2)}%;background:#10B981" title="Lucro: ${brl2(lucro)}"></i>` : "");
   const marca = lucro < 0 ? `<b class="preco-marca" style="left:${((preco / total) * 100).toFixed(2)}%" title="Preço de venda"></b>` : "";
-  const leg = partes.map(([n, v, cor]) => `<span><i style="background:${cor}"></i>${n} <b>${brl2(v)}</b></span>`).join("") +
-    `<span><i style="background:${lucro >= 0 ? "#10B981" : "#E11D48"}"></i>${lucro >= 0 ? "Lucro" : "Prejuízo"} <b class="${lucro >= 0 ? "up" : "down"}">${brl2(lucro)}</b></span>`;
-  return `<div class="fx-sec"><span class="lbl">Para onde vai cada venda de ${brl2(preco)}</span><div class="comp">${seg}${marca}</div><div class="comp-leg">${leg}</div>
-    ${lucro < 0 ? `<p class="fx-alerta">Os custos passam o preço em ${brl2(-lucro)}: a linha marca onde o preço termina.</p>` : ""}</div>`;
+  const leg = partes.map(([n, v, cor]) => `<span><i style="background:${cor}"></i>${n} <b>${brl2(v)}</b></span>`).join("") + `<span><i style="background:${lucro >= 0 ? "#10B981" : "#E11D48"}"></i>${lucro >= 0 ? "Lucro" : "Prejuízo"} <b class="${lucro >= 0 ? "up" : "down"}">${brl2(lucro)}</b></span>`;
+  return `<div class="comp">${seg}${marca}</div><div class="comp-leg">${leg}</div>${lucro < 0 ? `<p class="fx-alerta">Os custos passam o preço em ${brl2(-lucro)}: a linha vermelha marca onde o preço termina.</p>` : ""}`;
+}
+
+// ---- o que fazer (mesmas regras da gaveta do Gerência)
+function oQueFazer(a, det, tl) {
+  const it = [], pr = det?.preco || {}, est = det?.estoque || {};
+  const mAgora = pr.margem_atual_pct ?? a.margem_atual_pct, ativo = /^activ/i.test(a.status);
+  if (ativo && est.nivel === "zerado") it.push(["red", "Sem estoque no ERP e o produto vende: reponha ou pause o anúncio para não vender o que não tem."]);
+  else if (est.nivel === "critico" || est.nivel === "baixo") it.push(["orange", `O estoque cobre só ${nf0.format(est.cobertura_dias)} dias no ritmo atual: repor ${nf0.format(a.est?.repor_unidades || Math.ceil((est.ritmo_dia || 0) * 30 - (est.saldo || 0)))} un. cobre 30 dias.`]);
+  if (mAgora < 10) it.push([mAgora < 0 ? "red" : "orange", `No preço publicado agora (${brl2(pr.atual ?? a.preco)}) a margem é de ${pct(mAgora)}, abaixo de 10%: candidato a reajuste de preço${det?.precificacao?.preco_sugerido > (pr.atual ?? a.preco) ? ` (${brl2(det.precificacao.preco_sugerido)} dá a margem mínima)` : ""}.`]);
+  if (a.vari != null && a.unidades_anterior >= 5 && a.vari <= -20) {
+    const pb = a.probs.find((p) => p.tipo === "queda"), c = pb ? causa(a, pb, tl) : null;
+    it.push(["red", `Vendas caíram ${pct(Math.abs(a.vari), 0)} (de ${nf0.format(a.unidades_anterior)} para ${nf0.format(a.unidades)} un.). ${c ? "Causa provável: " + c.txt.replace(/<[^>]+>/g, "") : "Confira se o preço mudou, se houve falta de estoque ou se o anúncio foi alterado."}`]);
+  }
+  if (a.vari != null && a.unidades_anterior >= 5 && a.vari >= 20) it.push(["blue", `Vendas subiram ${pct(a.vari, 0)}. Bom candidato para reforçar estoque${a.rec ? " e entrar no ADS" : ""}.`]);
+  if (a.faturamento >= D.top20) it.push(["green", `Está entre os 20% que mais faturam. O estoque cobre cerca de ${nf0.format(est.cobertura_dias ?? 0)} dias no ritmo atual.`]);
+  const conv = a.probs.find((p) => p.tipo === "conversao"); if (conv) it.push(["orange", `Muita visita e pouca venda: converte ${pct(a.conv, 2)} contra ${pct(D.convMedia, 2)} da loja. Revise fotos, título e preço.`]);
+  const ads = a.probs.find((p) => p.tipo === "ads"); if (ads) it.push(["orange", `ADS gastou ${brl2(ads.rv.custo)} sem retorno: tire do ADS ou mova para uma campanha com ACOS que a margem aguente.`]);
+  if ((a.fotos || 0) < 12) it.push(["orange", `Adicione ${12 - (a.fotos || 0)} foto(s): hoje tem ${a.fotos || 0} e o ideal é 12 ou mais.`]);
+  if (!ativo && a.estoque > 0) it.push(["orange", `Pausado com ${nf0.format(a.estoque)} un. em estoque: reative o anúncio.`]);
+  if (!it.length) it.push(["green", "Nada a fazer agora. O anúncio segue no monitoramento."]);
+  return `<ul class="fx-todo">${it.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join("")}</ul>`;
+}
+
+// ---- linha do tempo: preço, custo, frete e margem
+function escala(min, max, n = 4) { // passos redondos (1, 2, 2,5 ou 5 × 10^k)
+  const bruto = (max - min) / n || 1, mag = 10 ** Math.floor(Math.log10(bruto));
+  const passo = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((p) => p >= bruto);
+  const ini = Math.floor(min / passo) * passo, fim = Math.ceil(max / passo) * passo;
+  const t = []; for (let v = ini; v <= fim + passo / 2; v += passo) t.push(Math.round(v * 1000) / 1000);
+  return { min: ini, max: fim, ticks: t };
+}
+function graficoPrecos(s, retrato) {
+  const W = 460, H = 210, pl = 34, pr = 8, pt = 10, pb = 22, iw = W - pl - pr, ih = H - pt - pb;
+  const vals = s.flatMap((x) => [x.preco_vendido, x.preco_publicado, x.custo, x.frete_real, x.frete_cadastrado]).filter((v) => v != null);
+  const E = escala(0, Math.max(1, ...vals)), max = E.max, X = (i) => pl + (i / Math.max(1, s.length - 1)) * iw, Y = (v) => pt + ih - (v / max) * ih;
+  const linha = (k, cor, opt = {}) => { let d = "", on = false; s.forEach((x, i) => { const v = x[k]; if (v == null) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); on = true; });
+    return `<path d="${d}" fill="none" stroke="${cor}" stroke-width="${opt.w || 1.8}"${opt.dash ? ` stroke-dasharray="${opt.dash}"` : ""}/>`; };
+  const pontos = (k, cor) => s.map((x, i) => (x[k] == null ? "" : `<circle cx="${X(i).toFixed(1)}" cy="${Y(x[k]).toFixed(1)}" r="2.2" fill="${cor}"><title>${dataBR(x.data)}: ${brl2(x[k])}</title></circle>`)).join("");
+  // custo: tracejado antes do primeiro retrato da Citel (estimado)
+  const antes = (i) => retrato && s[i].data < retrato, limite = (i) => retrato && s[i].data >= retrato && (i === 0 || s[i - 1].data < retrato);
+  const custoEst = { s: s.map((x, i) => ({ ...x, c1: antes(i) || limite(i) ? x.custo : null, c2: antes(i) ? null : x.custo })) };
+  const lc = (k, cor, dash) => { let d = "", on = false; custoEst.s.forEach((x, i) => { const v = x[k]; if (v == null) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + " " + Y(v).toFixed(1); on = true; }); return `<path d="${d}" fill="none" stroke="${cor}" stroke-width="2"${dash ? ` stroke-dasharray="${dash}"` : ""}/>`; };
+  const ticks = E.ticks.map((v) => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#E2E8F0"/><text x="${pl - 5}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${nf0.format(v)}</text>`).join("");
+  const datas = [0, Math.floor(s.length / 2), s.length - 1].map((i) => `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === s.length - 1 ? "end" : "middle"}">${ddmm(s[i].data)}</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Preço vendido, preço publicado, custo e frete por unidade">${ticks}
+    ${linha("frete_cadastrado", "#93C5FD", { dash: "4 4", w: 1.6 })}${linha("frete_real", "#3B82F6", { w: 1.4 })}${pontos("frete_real", "#3B82F6")}
+    ${lc("c1", "#E11D48", "5 4")}${lc("c2", "#E11D48")}${linha("preco_publicado", "#0F172A", { w: 2 })}${linha("preco_vendido", "#10B981", { w: 1.6 })}${pontos("preco_vendido", "#10B981")}${datas}</svg>
+    <div class="leg"><span><i style="background:#10B981"></i>Preço vendido</span><span><i style="background:#0F172A"></i>Preço publicado</span><span><i style="background:#E11D48"></i>Custo</span><span><i style="background:#3B82F6"></i>Frete real</span><span><i style="background:#93C5FD"></i>Frete cadastrado</span></div>`;
+}
+function graficoMargem(s) {
+  const W = 460, H = 210, pl = 30, pr = 8, pt = 10, pb = 22, iw = W - pl - pr, ih = H - pt - pb;
+  const vals = s.flatMap((x) => [x.margem_pct, x.margem_citel_pct]).filter((v) => v != null);
+  const E = escala(Math.min(0, ...vals), Math.max(5, ...vals)), max = E.max, min = E.min, X = (i) => pl + (i / Math.max(1, s.length - 1)) * iw, Y = (v) => pt + ((max - v) / (max - min)) * ih;
+  let d = "", on = false; s.forEach((x, i) => { if (x.margem_pct == null) { on = false; return; } d += (on ? "L" : "M") + X(i).toFixed(1) + " " + Y(x.margem_pct).toFixed(1); on = true; });
+  let dc = ""; s.forEach((x, i) => { if (x.margem_citel_pct == null) return; dc += (dc ? "L" : "M") + X(i).toFixed(1) + " " + Y(x.margem_citel_pct).toFixed(1); });
+  const pts = s.map((x, i) => (x.margem_pct == null ? "" : `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.margem_pct).toFixed(1)}" r="2.4" fill="${x.margem_pct < 0 ? "#E11D48" : "#10B981"}"><title>${dataBR(x.data)}: margem ${pct(x.margem_pct)}</title></circle>`)).join("");
+  const ticks = E.ticks.map((v) => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="#E2E8F0"/><text x="${pl - 5}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}</text>`).join("");
+  const datas = [0, Math.floor(s.length / 2), s.length - 1].map((i) => `<text x="${X(i).toFixed(1)}" y="${H - 6}" text-anchor="${i === 0 ? "start" : i === s.length - 1 ? "end" : "middle"}">${ddmm(s[i].data)}</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Margem líquida realizada por dia">${ticks}<line x1="${pl}" x2="${W - pr}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" stroke="#0F172A" stroke-width="1.2"/>
+    <path d="${dc}" fill="none" stroke="#94A3B8" stroke-width="1.8" stroke-dasharray="5 4"/><path d="${d}" fill="none" stroke="#10B981" stroke-width="1.6"/>${pts}${datas}</svg>
+    <div class="leg"><span><i style="background:#10B981"></i>Margem realizada no dia (%)</span><span><i style="background:#94A3B8"></i>Margem da Citel (L.L.)</span></div>`;
+}
+function linhaDoTempo(tl) {
+  const s = tl?.serie || [];
+  if (!s.length) return '<div class="empty">Sem histórico.</div>';
+  const pri = (k) => s.find((x) => x[k] != null)?.[k], ult = (k) => [...s].reverse().find((x) => x[k] != null)?.[k];
+  const resumo = (rot, k) => { const a = pri(k), b = ult(k); if (a == null || b == null) return kv(rot, "—"); const v = ((b - a) / a) * 100;
+    return `<div><span class="lbl">${rot}</span><b>${brl2(a)} → ${brl2(b)}</b> <em class="${classeVar(v)}">${sinal(v)}</em></div>`; };
+  const evs = (tl.eventos || []).slice().sort((x, y) => (x.data < y.data ? 1 : -1));
+  const fmt = (e, v) => (e.tipo === "brl" ? brl2(v) : pct(v));
+  return `<div class="fx-tl-res">${resumo("Custo no período", "custo")}${resumo("Preço publicado", "preco_publicado")}${resumo("Frete cadastrado", "frete_cadastrado")}${kv("Margem da Citel (L.L.)", pct(tl.atual?.margem_citel_pct))}</div>
+    <div class="fx-2g"><div class="fx-graf">${graficoPrecos(s, tl.primeiro_retrato)}</div><div class="fx-graf">${graficoMargem(s)}</div></div>
+    ${tl.primeiro_retrato && s[0].data < tl.primeiro_retrato ? `<p class="fx-nota">Antes de ${dataBR(tl.primeiro_retrato)} (primeiro retrato da Citel) o custo é estimado com o primeiro retrato: linha tracejada. O custo real daquela época pode ter sido outro.</p>` : ""}
+    <h5>O que mudou</h5>${evs.length ? `<div class="fx-tab"><table><thead><tr><th>Data</th><th>O quê</th><th class="n">De</th><th class="n">Para</th><th class="n">Variação</th><th>Fonte</th></tr></thead><tbody>${evs.map((e) => `<tr><td>${dataBR(e.data)}</td><td>${esc(e.rotulo)}</td><td class="n">${fmt(e, e.de)}</td><td class="n"><b>${fmt(e, e.para)}</b></td><td class="n ${classeVar(e.var_pct)}">${sinal(e.var_pct)}</td><td><span class="badge">${esc(e.fonte)}</span></td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">Nenhuma mudança de custo, frete ou preço no período.</div>'}`;
+}
+
+// ---- ficha inteira
+function vendasHojeDoAnuncio(mlb, det) {
+  const base = (det?.hoje?.vendas || []).map((v) => ({ hora: v.hora, qtd: v.quantidade, preco: v.preco_unit, valor: v.valor, margem_pct: v.margem_pct, margem_rs: v.margem_rs }));
+  const vivo = LV.pedidos.filter((p) => p.mlb === mlb && p.vivo).map((p) => ({ hora: p.hora, qtd: p.qtd, preco: p.preco, valor: p.valor, margem_pct: p.margem_pct, margem_rs: (p.margem_pct / 100) * p.valor }));
+  return [...vivo, ...base].sort((x, y) => (x.hora < y.hora ? 1 : -1));
+}
+function corpoFicha(a, det, se, tl) {
+  const pr = det?.preco || {}, est = det?.estoque || {}, pub = det?.publicacao || {};
+  const vh = vendasHojeDoAnuncio(a.mlb, det);
+  const hjUn = vh.reduce((s, v) => s + v.qtd, 0), hjFat = vh.reduce((s, v) => s + v.valor, 0), hjMg = vh.reduce((s, v) => s + (v.margem_rs || 0), 0);
+  const mAgora = pr.margem_atual_pct ?? a.margem_atual_pct, rAgora = pr.margem_atual_rs ?? a.margem_atual_rs;
+  const vFat = ((a.faturamento - a.faturamento_anterior) / (a.faturamento_anterior || 1)) * 100;
+  const semEst = (est.saldo ?? a.estoque) <= 0;
+  const cls = (v) => (v == null ? "" : v < 0 ? "down" : v < 10 ? "warn" : "up");
+  const k = (l, v, sub, c = "") => `<div><span class="lbl">${l}</span><span class="num ${c}">${v}</span><small>${sub}</small></div>`;
+  const precoMedio = a.unidades ? a.faturamento / a.unidades : null;
+  const lucroLoja = D.itens.reduce((s, x) => s + (x.margem_rs || 0), 0) || 1;
+  const nivelTxt = { zerado: '<span class="badge red">SEM ESTOQUE</span>', critico: '<span class="badge red">CRÍTICO</span>', baixo: '<span class="badge orange">BAIXO</span>' }[est.nivel] || "";
+  const alerta = FX.alertas.get(a.mlb);
+  return `
+    <div class="fx-lidas"><span>vendas lidas às <b id="fx-lidas">${horaDe(det?.atualizacao?.pedidos_em)}</b></span><button class="fx-btn" id="fx-atualizar">Atualizar agora</button></div>
+    <div class="fx-k8">
+      ${k("Vendas hoje", `${nf0.format(hjUn)} un.`, hjUn ? `${brl2(hjFat)} · última às ${vh[0].hora}` : "nenhuma venda hoje")}
+      ${k("Margem de hoje", hjUn ? pct((hjMg / hjFat) * 100) : "—", hjUn ? `${brl2(hjMg)} de lucro` : "sem vendas hoje", hjUn ? cls((hjMg / hjFat) * 100) : "")}
+      ${k("Preço agora", brl2(pr.atual ?? a.preco), pr.ontem != null ? `ontem ${brl2(pr.ontem)}` : "—")}
+      ${k("Se vender agora", pct(mAgora), `${brl2(rAgora)} por un.`, cls(mAgora))}
+      ${k("Estoque no ERP", `${nf0.format(est.saldo ?? a.estoque)} un.`, semEst ? "sem estoque" : `cobre ${nf0.format(est.cobertura_dias ?? 0)} dias`, semEst ? "down" : "")}
+      ${k("Ritmo", `${nf0.format(hjUn)} hoje`, `média ${(det?.ritmo?.media_diaria_30d ?? a.unidades / 30).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}/dia (30 dias)`)}
+      ${k("No período", `${nf0.format(a.unidades)} un.`, `${brl(a.faturamento)} · 30 dias · ${sinal(a.vari, 1)}`)}
+      ${k("Margem do período", a.unidades ? pct(a.margem_pct) : "—", `${brl(a.margem_rs)} de lucro`, cls(a.margem_pct))}
+    </div>
+    <div class="fx-cols">
+      <div>
+        <h5>O que fazer</h5>${oQueFazer(a, det, tl)}
+        <h5>Vendas de hoje, uma a uma</h5>${vh.length ? `<div class="fx-tab"><table><thead><tr><th>Hora</th><th class="n">Qtd</th><th class="n">Preço</th><th class="n">Total</th><th class="n">Margem</th></tr></thead><tbody>${vh.map((v) => `<tr><td>${v.hora}</td><td class="n">${v.qtd}</td><td class="n">${brl2(v.preco)}</td><td class="n">${brl2(v.valor)}</td><td class="n ${cls(v.margem_pct)}">${pct(v.margem_pct)}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">Este anúncio ainda não vendeu hoje.</div>'}
+        <h5>Hoje × período</h5><div class="fx-kv">${kv("Preço publicado agora", brl2(pr.atual ?? a.preco))}${kv("Preço médio vendido (período)", precoMedio ? brl2(precoMedio) : "—")}${kv("Preço de ontem", pr.ontem != null ? brl2(pr.ontem) : "—")}${kv("Custo hoje (ERP)", brl2(pr.custo_hoje ?? a.custo))}${kv("Margem realizada (período)", a.unidades ? `<span class="${cls(a.margem_pct)}">${pct(a.margem_pct)}</span>` : "—")}${kv("Margem no preço de hoje", `<span class="${cls(mAgora)}">${pct(mAgora)}</span>`)}</div>
+        <h5>Para onde vai cada venda de ${brl2(pr.atual ?? a.preco)}</h5>${composicao(det, a)}
+        <h5>Alerta de venda</h5><p class="fx-nota" style="margin-top:0">Avisa quando este anúncio vender, por exemplo numa promoção relâmpago em que só deveria sair 1 unidade. Só conta pedidos feitos depois de ligar.</p>
+        <div class="fx-alerta-venda">${alerta ? `<span class="badge green">Vigiando: avisa ao vender ${alerta} un.</span><button class="fx-btn" data-alerta="off">Desligar</button>` : `<label>Avisar quando vender <input id="fx-alerta-n" type="number" min="1" value="1"> un.</label><button class="fx-btn escuro" data-alerta="on">Ligar alerta de venda</button>`}</div>
+      </div>
+      <div>
+        <h5>Estoque no ERP</h5><div class="fx-kv">${kv("Disponível", `<span class="${semEst ? "down" : ""}">${nf0.format(est.saldo ?? a.estoque)} un.</span>`, nivelTxt)}${kv("Reservado", nf0.format(est.reservado ?? 0))}${kv("Cobre", semEst ? "sem estoque" : `${nf0.format(est.cobertura_dias ?? 0)} dias`, ` <small>${(est.ritmo_dia ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} un./dia</small>`)}${kv("Vendas do produto 7 / 30 dias", `${nf0.format(est.unidades_7d ?? 0)} / ${nf0.format(est.unidades_30d ?? a.unidades)}`)}${kv("Última venda no ERP", dataBR(est.ultima_venda_erp))}${kv("Lido no ERP às", horaDe(est.lido_em))}</div>
+        ${est.gargalo ? `<p class="fx-nota">Kit: o componente ${esc(est.gargalo.sku)} tem ${nf0.format(est.gargalo.saldo)} un. e monta só ${nf0.format(est.gargalo.monta)} kits.</p>` : ""}
+        <h5>Números do período (30 dias)</h5><div class="fx-kv">${kv("Vendas", `${nf0.format(a.unidades)} un.`, chip(a.vari))}${kv("Faturamento", brl2(a.faturamento), chip(vFat))}${kv("Visitas", nf0.format(a.visitas))}${kv("Conversão", pct(a.conv, 1), ` <small>média ${pct(D.convMedia, 1)}</small>`)}${kv("Sem vender há", `${nf0.format(a.dias_sem_vender ?? 0)} dia${a.dias_sem_vender === 1 ? "" : "s"}`)}${kv("Última alteração", `há ${nf0.format(pub.dias_sem_alteracao ?? 0)} dias`)}${kv("Fotos", nf0.format(a.fotos || 0))}${kv("Lucro no período", `<span class="${a.margem_rs < 0 ? "down" : ""}">${brl2(a.margem_rs)}</span>`)}${kv("% do lucro da loja", pct((a.margem_rs / lucroLoja) * 100))}${kv("Devolvidas", `${nf0.format(a.dev_unidades || 0)} un.`)}</div>
+        <h5>Vendas e visitas por dia</h5><div class="fx-graf">${graficoDiario(se?.serie)}</div>
+      </div>
+    </div>
+    <div class="fx-cols">
+      <div><h5>Onde vende · 30 dias</h5>${mapaBrasil(a)}</div>
+      <div><h5>Calendário de vendas · 90 dias</h5><div class="fx-graf">${calendarioHex(tl)}</div>
+        <p class="fx-nota">Cada hexágono é um dia; quanto mais escuro, mais vendas. Contorno vermelho: dia em que o preço publicado ou o custo mudou.</p></div>
+    </div>
+    <section class="fx-tl"><div class="fx-tl-h"><h5>Linha do tempo: preço, custo, frete e margem</h5>
+      <span class="seg" id="fx-seg">${[["30", "30 dias"], ["90", "90 dias"], ["180", "180 dias"], ["tudo", "Tudo"]].map(([v, l]) => `<button data-dias="${v}" aria-pressed="${String(FX.dias) === v}">${l}</button>`).join("")}</span></div>
+      <div id="fx-tl">${linhaDoTempo(FX.dias === 90 ? tl : null)}</div></section>`;
 }
 async function abrirFicha(mlb, origem) {
   const a = D.porMlb.get(mlb); if (!a) return;
   fichaOrigem = origem || document.activeElement;
   fichaAtual = mlb;
   const f = $("ficha");
+  const pub = a.dias_ativo != null ? ` · publicado há ${nf0.format(a.dias_ativo)} dias` : "";
+  const diag = [...(a.faturamento >= D.top20 ? [["green", "Boas vendas"]] : []), ...(a.vari != null && a.unidades_anterior >= 5 && a.vari >= 20 ? [["blue", "Em alta"]] : []), ...a.probs.filter((p) => p.sev !== "baixo").map((p) => [p.sev === "alto" ? "red" : "orange", p.nome])];
   $("fx-titulo").textContent = a.titulo;
+  $("fx-sub").innerHTML = `<div class="fx-meta">${esc(a.sku)} · ${esc(a.mlb)} · ${esc(a.marca)}${pub}</div>
+    <div class="fx-badges"><span class="badge">${esc(a.tipo_anuncio)}</span>${a.full ? '<span class="badge escuro">Full</span>' : ""}${/^activ/i.test(a.status) ? '<span class="badge green">Ativo</span>' : '<span class="badge orange">Pausado</span>'}${diag.map(([c, t]) => `<span class="badge ${c}">${esc(t)}</span>`).join("")}</div>`;
   $("fx-corpo").innerHTML = '<div class="loading">carregando…</div>';
+  $("fx-corpo").scrollTop = 0;
   f.hidden = false; $("fx-fundo").hidden = false;
   requestAnimationFrame(() => { f.classList.add("visivel"); $("fx-fundo").classList.add("visivel"); });
   document.body.classList.add("ficha-aberta");
-  $("fx-fechar").focus({ preventScroll: true });
-  const [det, se] = await Promise.all([detalhe(mlb), serie(mlb)]);
+  f.focus({ preventScroll: true });
+  FX.dias = 90;
+  const [det, se, tl] = await Promise.all([detalhe(mlb), serie(mlb), timeline(mlb)]);
   if (fichaAtual !== mlb) return; // fechou ou trocou de anúncio enquanto carregava
-  const pr = det?.preco || {}, est = det?.estoque || {}, hj = det?.hoje || {};
-  const mAgora = pr.margem_atual_pct ?? a.margem_atual_pct, rAgora = pr.margem_atual_rs ?? a.margem_atual_rs;
-  const vFat = ((a.faturamento - a.faturamento_anterior) / (a.faturamento_anterior || 1)) * 100;
-  const probs = a.probs.filter((p) => p.sev !== "baixo");
-  const nivel = { zerado: "down", critico: "down", baixo: "down" }[est.nivel] || "flat";
-  $("fx-corpo").innerHTML = `
-    <div class="fx-meta">${esc(a.mlb)} · SKU ${esc(a.sku)} · ${esc(a.marca)}</div>
-    <div class="fx-badges"><span class="badge" style="background:${COR[a.estado]}1f;color:${a.estado === "parado" ? "#475569" : COR[a.estado]}">● ${NOME_ESTADO[a.estado]}</span><span class="badge">${esc(a.tipo_anuncio)}</span>${a.full ? '<span class="badge blue">Full</span>' : ""}${/^activ/i.test(a.status) ? '<span class="badge green">Ativo</span>' : '<span class="badge orange">Pausado</span>'}</div>
-    <div class="fx-k">
-      <div><span class="lbl">Preço agora</span><span class="num">${brl2(pr.atual ?? a.preco)}</span><small>${pr.ontem && Math.abs(pr.ontem - (pr.atual ?? a.preco)) > 0.005 ? `ontem ${brl2(pr.ontem)}` : "sem mudança desde ontem"}</small></div>
-      <div><span class="lbl">Margem se vender agora</span><span class="num ${mAgora < 0 ? "down" : mAgora < 5 ? "warn" : "up"}">${pct(mAgora)}</span><small>${brl2(rAgora)} por unidade</small></div>
-      <div><span class="lbl">Vendas · 30 dias</span><span class="num">${nf0.format(a.unidades)} un.</span><small class="${classeVar(a.vari)}">${sinal(a.vari, 0)} vs 30 dias anteriores</small></div>
-      <div><span class="lbl">Estoque no ERP</span><span class="num">${nf0.format(est.saldo ?? a.estoque)} un.</span><small class="${nivel}">${est.cobertura_dias != null ? `cobre ${nf0.format(est.cobertura_dias)} dias` : "—"}</small></div>
-    </div>
-    ${probs.length ? `<div class="fx-probs">${probs.map((p) => `<span class="badge ${p.sev === "alto" ? "red" : "orange"}">${esc(p.nome)}</span>`).join("")}</div>` : ""}
-    ${composicao(det, a)}
-    <div class="fx-sec"><span class="lbl">Vendas e visitas · 30 dias</span><div class="fx-graf">${graficoDiario(se?.serie)}</div>
-      <div class="fx-linha"><span>Faturamento <b>${brl(a.faturamento)}</b> <em class="${classeVar(vFat)}">${sinal(vFat, 0)}</em></span><span>Conversão <b>${pct(a.conv, 2)}</b></span><span>Hoje <b>${nf0.format(hj.unidades || 0)} un.</b>${hj.ultima_hora ? ` · última às ${hj.ultima_hora}` : ""}</span></div></div>
-    <div class="todo"><b>O que fazer</b><ul>${acoes(a, det).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>`;
+  $("fx-corpo").innerHTML = corpoFicha(a, det, se, tl);
+}
+async function trocarPeriodo(v) {
+  const mlb = fichaAtual; if (!mlb) return;
+  FX.dias = v === "tudo" ? "tudo" : Number(v);
+  $("fx-seg").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.dias === String(FX.dias))));
+  const tl = FX.dias === 90 ? await timeline(mlb) : await uma(`tl${mlb}|${FX.dias}`, () => api(`/api/anuncio/timeline?mlb=${mlb}&dias=${FX.dias}`));
+  if (fichaAtual === mlb) $("fx-tl").innerHTML = linhaDoTempo(tl);
 }
 function fecharFicha() {
   const f = $("ficha"); if (fichaAtual === null) return;
@@ -524,10 +715,21 @@ function fecharFicha() {
 function ligarFicha() {
   $("fx-fechar").addEventListener("click", fecharFicha);
   $("fx-fundo").addEventListener("click", fecharFicha);
+  $("fx-corpo").addEventListener("click", (e) => {
+    const p = e.target.closest("#fx-seg [data-dias]"); if (p) return trocarPeriodo(p.dataset.dias);
+    if (e.target.closest("#fx-atualizar")) { const h = horaBR(); $("fx-lidas").textContent = `${String(h.h).padStart(2, "0")}:${String(h.m).padStart(2, "0")}`; aviso("Vendas, estoque e preço relidos (somente leitura)."); return; }
+    const al = e.target.closest("[data-alerta]");
+    if (al && fichaAtual) {
+      if (al.dataset.alerta === "on") FX.alertas.set(fichaAtual, Math.max(1, Number($("fx-alerta-n")?.value) || 1)); else FX.alertas.delete(fichaAtual);
+      const a = D.porMlb.get(fichaAtual);
+      Promise.all([detalhe(a.mlb), serie(a.mlb), timeline(a.mlb)]).then(([det, se, tl]) => { const y = $("fx-corpo").scrollTop; $("fx-corpo").innerHTML = corpoFicha(a, det, se, tl); $("fx-corpo").scrollTop = y; });
+      aviso(al.dataset.alerta === "on" ? "Alerta de venda ligado (demonstração)." : "Alerta de venda desligado.");
+    }
+  });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") fecharFicha();
     if (e.key === "Tab" && fichaAtual !== null) { // mantém o foco dentro da ficha
-      const foc = [...$("ficha").querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])")];
+      const foc = [...$("ficha").querySelectorAll("button, a[href], input, [tabindex]:not([tabindex='-1'])")].filter((x) => x.offsetParent !== null);
       if (!foc.length) return;
       const [p, u] = [foc[0], foc[foc.length - 1]];
       if (e.shiftKey && document.activeElement === p) { e.preventDefault(); u.focus(); }
@@ -536,6 +738,11 @@ function ligarFicha() {
   });
   $("feed").addEventListener("click", (e) => { const o = e.target.closest(".ord[data-mlb]"); if (o) abrirFicha(o.dataset.mlb, o); });
   $("feed").addEventListener("keydown", (e) => { const o = e.target.closest(".ord[data-mlb]"); if (o && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirFicha(o.dataset.mlb, o); } });
+}
+function aviso(msg) {
+  let el = $("fx-aviso");
+  if (!el) { el = document.createElement("div"); el.id = "fx-aviso"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+  el.textContent = msg; el.classList.add("on"); clearTimeout(aviso.t); aviso.t = setTimeout(() => el.classList.remove("on"), 2800);
 }
 
 // ---------------------------------------------------------------- início
@@ -560,6 +767,9 @@ async function iniciar() {
   D.convMedia = (it.reduce((s, a) => s + a.unidades, 0) / (it.reduce((s, a) => s + a.visitas, 0) || 1)) * 100;
   D.itens = it.map(avaliar);
   D.porMlb = new Map(D.itens.map((a) => [a.mlb, a]));
+  D.mapa = mapaBR;
+  const fats = D.itens.map((a) => a.faturamento).sort((x, y) => y - x);
+  D.top20 = fats[Math.max(0, Math.ceil(fats.length * 0.2) - 1)] || Infinity; // corte dos 20% que mais faturam
   const sevN = { alto: 0, medio: 1, baixo: 2 };
   // um problema por anúncio: o mais grave (e, no empate, o de maior impacto); os outros viram etiquetas
   D.problemas = D.itens.map((a) => {

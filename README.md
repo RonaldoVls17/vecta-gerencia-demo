@@ -68,6 +68,15 @@ sistema ficam no objeto `MARCA`, no topo de `build.mjs`.
 | Saudável | nenhuma das anteriores e com venda no período |
 | Sem venda | nenhuma venda no período e nenhum problema |
 
+Clicar num anúncio (hexágono, card de problema ou pedido ao vivo) abre a **ficha do anúncio**, com o mesmo
+conteúdo da gaveta do Gerência: 8 indicadores, o que fazer, vendas de hoje, hoje × período, composição do preço,
+alerta de venda, estoque no ERP, números do período e vendas × visitas por dia. A ficha traz ainda o **mapa do Brasil**
+com as vendas por estado (distribuição fictícia, estável por anúncio), o **calendário de vendas em hexágonos** (90 dias)
+e a **linha do tempo** de preço, custo, frete e margem (30, 90, 180 dias ou tudo) com a tabela "O que mudou".
+
+O contorno dos estados vem do pacote `@svg-maps/brazil` (Victor Cazanave, licença CC BY 4.0); o crédito aparece
+embaixo do mapa, como a licença pede.
+
 Cada anúncio vira um card de problema (o mais grave; os outros aparecem como etiquetas) e o impacto em
 R$ é o desse problema, para não somar o mesmo dinheiro duas vezes. A causa provável sai da projeção de
 reajustes, dos eventos de preço e custo e das visitas e da conversão. A nota de saúde pesa cada anúncio
